@@ -13,10 +13,12 @@ import os
 import urllib.parse
 import urllib.request
 
+import make_card
+
 USER = os.environ.get("PROFILE_USER", "ss-14")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 README = os.path.join(ROOT, "README.md")
-WIDTH = 60
+WIDTH = 40
 MAX_PRS = 8
 
 
@@ -43,15 +45,26 @@ def projects():
     repos = api(f"/users/{USER}/repos?type=owner&sort=pushed&per_page=100")
     shown = [r for r in repos if not r["private"] and not r["fork"]
              and not r.get("archived") and "showcase" in r.get("topics", [])]
-    if not shown:  # hide the block entirely until something is tagged
+    if not shown:  # hide the section entirely until something is tagged
         return []
     lines = ["$ ls ~/projects"]
-    pad = max([len(r["name"]) + 1 for r in shown] + [10]) + 2
     for r in shown:
-        name = r["name"] + "/"
-        desc = clip(r["description"] or r.get("language") or "", WIDTH - pad)
-        lines.append(link(r["html_url"], name) + " " * (pad - len(name)) + html.escape(desc, quote=False))
+        lines.append(link(r["html_url"], r["name"] + "/"))
+        desc = r["description"] or r.get("language") or ""
+        if desc:
+            lines.append("  " + html.escape(clip(desc, WIDTH - 2), quote=False))
     return lines
+
+
+def upstream_repos(lines):
+    """distinct upstream repos in display order, for the card's `oss` line"""
+    seen = []
+    for line in lines[1:]:
+        if 'href="' in line:
+            repo = line.split('">', 1)[1].split("#", 1)[0]
+            if repo not in seen:
+                seen.append(repo)
+    return seen[:2]
 
 
 def upstream():
@@ -62,38 +75,47 @@ def upstream():
         repo = it["repository_url"].split("/repos/", 1)[1]
         merged_at = (it.get("pull_request") or {}).get("merged_at")
         if merged_at:
-            merged.append((merged_at, repo, it))
+            merged.append((merged_at, repo, it, "merged"))
         elif it["state"] == "open":
-            open_.append((it["created_at"], repo, it))
+            open_.append((it["created_at"], repo, it, "open"))
     rows = sorted(merged, key=lambda x: x[0], reverse=True)
     rows += sorted(open_, key=lambda x: x[0], reverse=True)
-    rows = rows[:MAX_PRS]
-
-    lines = [f"$ git log --author={USER} --oneline upstream"]
     if not rows:
-        lines.append("(no upstream PRs yet)")
-    refs = [f"{repo}#{it['number']}" for _, repo, it in rows]
-    pad = max([len(r) for r in refs] + [0]) + 2
-    for ref, (_, repo, it) in zip(refs, rows):
-        status = "merged" if (it.get("pull_request") or {}).get("merged_at") else "open"
-        room = WIDTH - pad - len(status) - 2
-        title = clip(it["title"], room)
-        lines.append(link(it["html_url"], ref) + " " * (pad - len(ref))
-                     + html.escape(title, quote=False) + " " * (room - len(title) + 2) + status)
+        return []
+    lines = ["$ git log --oneline upstream"]
+    for _, repo, it, status in rows[:MAX_PRS]:
+        ref = f"{repo}#{it['number']}"
+        lines.append(link(it["html_url"], ref)
+                     + " " * max(WIDTH - len(ref) - len(status), 2) + status)
+        lines.append("  " + html.escape(clip(it["title"], WIDTH - 2), quote=False))
     return lines
 
 
-def splice(text, name, body):
-    start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+CONTACT = [
+    "$ contact",
+    " · ".join([link("mailto:sahithm.10@gmail.com", "mail"),
+                link("https://www.linkedin.com/in/m-sahith-reddy-949b56391", "linkedin"),
+                link("https://leetcode.com/bittu_27", "leetcode")]),
+]
+
+
+def splice(text, body):
+    start, end = "<!-- session:start -->", "<!-- session:end -->"
     i, j = text.index(start) + len(start), text.index(end)
-    block = "\n<pre>\n" + "\n".join(body) + "\n</pre>\n" if body else "\n"
-    return text[:i] + block + text[j:]
+    return text[:i] + "\n<pre>\n" + "\n".join(body) + "\n</pre>\n" + text[j:]
 
 
 def main():
     with open(README, encoding="utf-8") as f:
         text = f.read()
-    new = splice(splice(text, "projects", projects()), "upstream", upstream())
+    ups = upstream()
+    body = []
+    for section in (projects(), ups, CONTACT):
+        if section:
+            body += section + [""]
+    new = splice(text, body[:-1])
+    if make_card.build(upstream_repos(ups)):
+        print("card updated")
     if new != text:
         with open(README, "w", encoding="utf-8") as f:
             f.write(new)
