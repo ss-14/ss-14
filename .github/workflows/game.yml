@@ -1,0 +1,53 @@
+name: tic-tac-toe
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: "start a fresh round (scores are kept)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+# one move at a time. a queued run can be superseded by a newer one, which is
+# fine: every run handles *all* open "game..." issues, oldest first.
+concurrency:
+  group: game
+  cancel-in-progress: false
+
+jobs:
+  play:
+    # expression context only, never interpolated into a shell line
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, 'game')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: apply moves, commit, push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESET: ${{ github.event_name == 'workflow_dispatch' && inputs.reset }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            if [ "$RESET" = "true" ]; then python3 scripts/game.py reset; fi
+            python3 scripts/game.py process "$RUNNER_TEMP/replies.json"
+            git diff --quiet && exit 0
+            git commit -qam "game: update board"
+            git push -q origin HEAD:main && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1
+
+      - name: reply and close issues
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/game.py respond "$RUNNER_TEMP/replies.json"
