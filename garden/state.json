@@ -1,7 +1,16 @@
 {
- "contributions": 21,
- "handled": [],
- "last_water": {},
- "recent": [],
- "waterings": 0
+ "contributions": 22,
+ "handled": [
+  2,
+  1
+ ],
+ "last_water": {
+  "sasmith-14": "2026-12-13",
+  "ss-14": "2026-12-13"
+ },
+ "recent": [
+  "ss-14",
+  "sasmith-14"
+ ],
+ "waterings": 2
 }
