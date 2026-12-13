@@ -30,7 +30,7 @@ $ contact
 $ ./garden --status
 stage    2/5 · sapling
 grown    22 contributions this year
-water    2 · last ss-14 · sasmith-14
+water    3 · last rajaysingh · ss-14
 
 <a href="https://github.com/ss-14/ss-14/issues/new?title=tree%3A+water&body=just+press+submit.+a+bot+will+water+the+tree+for+you.">→ water the tree</a> (once a day)
 </pre>
