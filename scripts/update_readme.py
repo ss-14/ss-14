@@ -2,7 +2,7 @@
 """Refresh the auto-generated README sections. Stdlib only.
 
 projects  public, non-fork repos of USER tagged with the topic `showcase`
-upstream  USER's PRs to repos they don't own: merged first, then open,
+upstream  USER's merged PRs to repos they don't own,
           newest first, max 8
 
 Uses GITHUB_TOKEN if set (Actions), otherwise the unauthenticated API.
@@ -68,22 +68,20 @@ def upstream_repos(lines):
 
 
 def upstream():
-    q = urllib.parse.quote(f"author:{USER} type:pr -user:{USER}")
+    q = urllib.parse.quote(f"author:{USER} type:pr is:merged -user:{USER}")
     items = api(f"/search/issues?q={q}&sort=created&order=desc&per_page=100")["items"]
-    merged, open_ = [], []
+    rows = []
     for it in items:
         repo = it["repository_url"].split("/repos/", 1)[1]
         merged_at = (it.get("pull_request") or {}).get("merged_at")
         if merged_at:
-            merged.append((merged_at, repo, it, "merged"))
-        elif it["state"] == "open":
-            open_.append((it["created_at"], repo, it, "open"))
-    rows = sorted(merged, key=lambda x: x[0], reverse=True)
-    rows += sorted(open_, key=lambda x: x[0], reverse=True)
+            rows.append((merged_at, repo, it))
+    rows.sort(key=lambda row: row[0], reverse=True)
     if not rows:
         return []
     lines = ["$ git log --oneline upstream"]
-    for _, repo, it, status in rows[:MAX_PRS]:
+    status = "merged"
+    for _, repo, it in rows[:MAX_PRS]:
         ref = f"{repo}#{it['number']}"
         lines.append(link(it["html_url"], ref)
                      + " " * max(WIDTH - len(ref) - len(status), 2) + status)
@@ -91,18 +89,11 @@ def upstream():
     return lines
 
 
-CONTACT = [
-    "$ contact",
-    " · ".join([link("mailto:sahithm.10@gmail.com", "mail"),
-                link("https://www.linkedin.com/in/m-sahith-reddy-949b56391", "linkedin"),
-                link("https://leetcode.com/bittu_27", "leetcode")]),
-]
-
-
 def splice(text, body):
     start, end = "<!-- session:start -->", "<!-- session:end -->"
     i, j = text.index(start) + len(start), text.index(end)
-    return text[:i] + "\n<pre>\n" + "\n".join(body) + "\n</pre>\n" + text[j:]
+    section = "<pre>\n" + "\n".join(body) + "\n</pre>\n" if body else ""
+    return text[:i] + "\n" + section + text[j:]
 
 
 def main():
@@ -110,7 +101,7 @@ def main():
         text = f.read()
     ups = upstream()
     body = []
-    for section in (projects(), ups, CONTACT):
+    for section in (projects(), ups):
         if section:
             body += section + [""]
     new = splice(text, body[:-1])

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="198" height="44" viewBox="0 0 198 44">
+<rect x="1" y="-10" width="207" height="53" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
+<path d="M0 0.5H198" stroke="#d0d7de"/>
+
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace"><text x="70.5" y="27.0" fill="#1f2328" font-size="15" font-weight="700" textLength="36.0" lengthAdjust="spacingAndGlyphs">mail</text></g>
+<path d="M115.5 27l10-10m-9 0h9v9" fill="none" stroke="#bf3989" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: refresh card, PRs, projects and tree; commit if changed
+      - name: refresh card, merged PRs, projects and tree; commit if changed
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

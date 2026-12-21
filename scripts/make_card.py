@@ -2,7 +2,7 @@
 """neofetch-style profile card -> assets/card-{dark,light}-{wide,narrow}.svg
 
 Stdlib only. Edit FIELDS below and re-run, or let update_readme.py call
-build(oss=[...]) so the `oss` line tracks upstream PRs automatically.
+build(oss=[...]) so the `oss` line tracks merged upstream PRs automatically.
 
 Base attributes are the final frame; SMIL only hides things during the short
 intro, so renderers without animation still show the full card.
@@ -39,6 +39,7 @@ FS, LH = 17, 25
 CW = FS * 0.6
 FONT = "ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace"
 CMD = "neofetch"
+CONTACT = "contact"
 T0, STEP = 0.5, 0.08
 
 
@@ -84,7 +85,7 @@ def card(t, narrow, oss):
         W = int(ix + keyw + valw + m)
     blocks_y = iy + info_h - 4
     prompt_y = blocks_y + 52
-    H = int(prompt_y + 22)
+    H = int(prompt_y + 20)
 
     done = T0 + STEP * len(CMD)
     D = done + 0.5
@@ -96,6 +97,7 @@ def card(t, narrow, oss):
                 f'calcMode="discrete" dur="{D:.2f}s" fill="freeze"/>')
 
     cx = m + 4 * CW                              # after "~ $ "
+    cursor_x = cx + len(CONTACT) * CW
     typing = [(0, 0)] + [(T0 + i * STEP, i) for i in range(1, len(CMD) + 1)]
     reveal = steps([(tm, f"{i * CW:.1f}") for tm, i in typing], "width")
     reveal_out = steps([(0, 0), (done + 0.15, 1)], "opacity")
@@ -125,7 +127,7 @@ def card(t, narrow, oss):
 <title id="t">neofetch card for {USER}. {esc(alt)}</title>
 <defs><clipPath id="c"><rect x="{cx:.1f}" y="{top - 20}" width="{len(CMD) * CW:.1f}" height="28">{reveal}</rect></clipPath></defs>
 <g font-family="{FONT}">
-<rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="10" fill="{t['bg']}" stroke="{t['border']}"/>
+<rect x="1" y="1" width="{W - 2}" height="{H + 10}" rx="10" fill="{t['bg']}" stroke="{t['border']}"/>
 <path d="M1 11a10 10 0 0 1 10-10h{W - 22}a10 10 0 0 1 10 10v23H1z" fill="{t['bar']}"/>
 <line x1="1" y1="34" x2="{W - 1}" y2="34" stroke="{t['border']}"/>
 <circle cx="22" cy="17.5" r="6" fill="{t['dot']}"/><circle cx="42" cy="17.5" r="6" fill="{t['dot']}"/><circle cx="62" cy="17.5" r="6" fill="{t['dot']}"/>
@@ -137,8 +139,28 @@ def card(t, narrow, oss):
 <path d="{d}" fill="{t['accent']}"/>
 {chr(10).join(out)}
 </g>
-<g>{reveal_end}{text(m, prompt_y, "~ $", t["accent"], "700")}<rect x="{cx:.1f}" y="{prompt_y - 15:.1f}" width="{CW:.1f}" height="19" fill="{t['accent']}">{blink}</rect></g>
+<g>{reveal_end}{text(m, prompt_y, "~ $", t["accent"], "700")}{text(cx, prompt_y, CONTACT, t["fg"])}<rect x="{cursor_x:.1f}" y="{prompt_y - 15:.1f}" width="{CW:.1f}" height="19" fill="{t['accent']}">{blink}</rect></g>
 </g>
+</svg>
+'''
+
+
+def contact_link(t, label, width):
+    """Separate images let GitHub link each part of the terminal footer."""
+    left, right = label == "mail", label == "leetcode"
+    # The three widths match the README percentages at a total width of 600.
+    x = 1 if left else -10
+    end = width - 1 if right else width + 10
+    divider = "" if left else f'<path d="M0 12v20" stroke="{t["border"]}" stroke-width="2"/>'
+    size = 15
+    start = (width - len(label) * size * 0.6 - 21) / 2
+    icon = start + len(label) * size * 0.6 + 9
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="44" viewBox="0 0 {width} 44">
+<rect x="{x}" y="-10" width="{end - x}" height="53" rx="8" fill="{t['bar']}" stroke="{t['border']}"/>
+<path d="M0 0.5H{width}" stroke="{t['border']}"/>
+{divider}
+<g font-family="{FONT}">{text(start, 27, label, t["fg"], "700", size)}</g>
+<path d="M{icon} 27l10-10m-9 0h9v9" fill="none" stroke="{t['accent']}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 '''
 
@@ -148,9 +170,12 @@ def build(oss=None):
     os.makedirs(os.path.join(ROOT, "assets"), exist_ok=True)
     changed = False
     for theme, t in THEMES.items():
-        for size in ("wide", "narrow"):
-            path = os.path.join(ROOT, "assets", f"card-{theme}-{size}.svg")
-            svg = card(t, size == "narrow", oss)
+        images = {f"card-{theme}-{size}": card(t, size == "narrow", oss)
+                  for size in ("wide", "narrow")}
+        for label, width in (("mail", 198), ("linkedin", 204), ("leetcode", 198)):
+            images[f"contact-{theme}-{label}"] = contact_link(t, label, width)
+        for name, svg in images.items():
+            path = os.path.join(ROOT, "assets", f"{name}.svg")
             old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
             if svg != old:
                 with open(path, "w", encoding="utf-8") as f:
